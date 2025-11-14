@@ -2,37 +2,40 @@ name: Deploy to Vercel
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
+  pull_request:
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout repo
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install dependencies (if you have package.json)
-        run: |
-          if [ -f package.json ]; then npm ci; fi
-
-      - name: Build (if your project needs it)
-        run: |
-          if [ -f package.json ] && grep -q '"build"' package.json; then npm run build; fi
+          node-version: 20
 
       - name: Install Vercel CLI
-        run: npm install -g vercel
+        run: npm install -g vercel@latest
 
-      - name: Deploy to Vercel
+      - name: Deploy with Vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-
         run: |
-          # if you linked locally earlier you can deploy with project/org ids:
-          vercel --prod --token "$VERCEL_TOKEN" --confirm --scope "$VERCEL_ORG_ID" --project "$VERCEL_PROJECT_ID"
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "VERCEL_TOKEN secret is required."
+            exit 1
+          fi
 
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Creating preview deployment"
+            vercel --token "$VERCEL_TOKEN" --confirm
+          else
+            echo "Creating production deployment"
+            vercel --prod --token "$VERCEL_TOKEN" --confirm
+          fi
